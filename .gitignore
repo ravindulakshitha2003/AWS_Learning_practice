@@ -1,0 +1,16 @@
+node_modules/
+**/node_modules/
+dist/
+coverage/
+.env
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+
+node_modules/
+__pycache__/
+*.pem
+*.key
