@@ -1,0 +1,54 @@
+
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    AWS_REGION: ap-southeast-2
+    AWS_ACCOUNT_ID: "075367015180"
+    ECR_REGISTRY: 075367015180.dkr.ecr.ap-southeast-2.amazonaws.com
+
+phases:
+  pre_build:
+    commands:
+      - echo "Authenticating with Amazon ECR"
+      - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+      - COMMIT_HASH=$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c 1-7)
+      - IMAGE_TAG="${COMMIT_HASH:-build}-${CODEBUILD_BUILD_ID##*:}"
+      - echo "Image version $IMAGE_TAG"
+
+  build:
+    commands:
+      - echo "Building backend image"
+      - docker build -t "$ECR_REGISTRY/ecommerce-backend:$IMAGE_TAG" ./backend
+
+      - echo "Building frontend image"
+      - docker build -f frontend/Dockerfile.prod --build-arg VITE_API_URL=/api -t "$ECR_REGISTRY/ecommerce-frontend:$IMAGE_TAG" ./frontend
+
+      - echo "Building model service image"
+      - docker build -t "$ECR_REGISTRY/ecommerce-model-service:$IMAGE_TAG" ./model-service
+
+      - echo "Building notification service image"
+      - docker build -t "$ECR_REGISTRY/ecommerce-notification-service:$IMAGE_TAG" ./notification-service
+
+  post_build:
+    commands:
+      - |
+        if [ "$CODEBUILD_BUILD_SUCCEEDING" != "1" ]; then
+          echo "Build failed. Skipping image publishing."
+          exit 1
+        fi
+      - echo "Pushing Docker images to ECR"
+      - docker push "$ECR_REGISTRY/ecommerce-backend:$IMAGE_TAG"
+      - docker push "$ECR_REGISTRY/ecommerce-frontend:$IMAGE_TAG"
+      - docker push "$ECR_REGISTRY/ecommerce-model-service:$IMAGE_TAG"
+      - docker push "$ECR_REGISTRY/ecommerce-notification-service:$IMAGE_TAG"
+
+      - echo "Generating deployment configuration"
+      - printf 'ECR_REGISTRY=%s\nIMAGE_TAG=%s\n' "$ECR_REGISTRY" "$IMAGE_TAG" > image.env
+      - echo "Build completed successfully"
+
+artifacts:
+  files:
+    - docker-compose.prod.yml
+    - image.env
