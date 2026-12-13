@@ -19,6 +19,7 @@ phases:
 
   build:
     commands:
+      - chmod +x scripts/*.sh
       - echo "Building backend image"
       - docker build -t "$ECR_REGISTRY/ecommerce-backend:$IMAGE_TAG" ./backend
 
@@ -50,5 +51,8 @@ phases:
 
 artifacts:
   files:
+    - appspec.yml
     - docker-compose.prod.yml
     - image.env
+    - scripts/**/*
+  discard-paths: no

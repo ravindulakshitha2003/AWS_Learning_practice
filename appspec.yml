@@ -1,0 +1,32 @@
+
+version: 0.0
+os: linux
+
+files:
+  - source: docker-compose.prod.yml
+    destination: /opt/ecommerce
+
+  - source: image.env
+    destination: /opt/ecommerce
+
+file_exists_behavior: OVERWRITE
+
+hooks:
+  AfterInstall:
+    - location: scripts/prepare_environment.sh
+      timeout: 120
+      runas: root
+
+    - location: scripts/pull_images.sh
+      timeout: 600
+      runas: root
+
+  ApplicationStart:
+    - location: scripts/start_application.sh
+      timeout: 300
+      runas: root
+
+  ValidateService:
+    - location: scripts/validate_service.sh
+      timeout: 180
+      runas: root
